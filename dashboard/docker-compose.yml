@@ -1,0 +1,32 @@
+services:
+  dashboard:
+    build: .
+    container_name: cloud-dashboard
+    restart: always
+    networks:
+      - cloud_net
+
+  gateway:
+    image: nginx:alpine
+    container_name: cloud-gateway
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - JETSON_TAILSCALE_IP=${JETSON_TAILSCALE_IP}
+      - EDGE_TOKEN=${EDGE_TOKEN}
+    volumes:
+      - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./certs:/etc/nginx/certs:ro
+      - ./.htpasswd:/etc/nginx/.htpasswd:ro
+    command: /bin/sh -c "envsubst '$${JETSON_TAILSCALE_IP} $${EDGE_TOKEN}' < /etc/nginx/templates/default.conf.template > /etc/nginx/nginx.conf && nginx -g 'daemon off;'"
+    depends_on:
+      dashboard:
+        condition: service_healthy
+    networks:
+      - cloud_net
+
+networks:
+  cloud_net:
+    driver: bridge
